@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "ContactInfo": {
+      "title": "ContactInfo",
+      "description": "Public contact methods for a restaurant. At least one field must be non-empty.",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "description": "International WhatsApp/phone number in E.164 format (e.g. +9647701234567) or empty string.",
+          "maxLength": 16,
+          "pattern": "^$|^\\+[1-9][0-9]{6,14}$"
+        },
+        "instagram": {
+          "type": "string",
+          "description": "Clean Instagram username without @ or URL, or empty string.",
+          "maxLength": 30,
+          "pattern": "^$|^[a-zA-Z0-9._]{1,30}$"
+        },
+        "telegram": {
+          "type": "string",
+          "description": "Clean Telegram username without @ or t.me/, or empty string.",
+          "maxLength": 32,
+          "pattern": "^$|^[a-zA-Z0-9_]{3,32}$"
+        },
+        "facebook": {
+          "type": "string",
+          "description": "Clean Facebook page username or https://facebook.com/... URL, or empty string.",
+          "maxLength": 120,
+          "pattern": "^$|^[a-zA-Z0-9.]{3,50}$|^https://([a-z0-9-]+\\.)?facebook\\.com/[a-zA-Z0-9._/?=&-]+$"
+        },
+        "tiktok": {
+          "type": "string",
+          "description": "Clean TikTok username without @, or empty string.",
+          "maxLength": 24,
+          "pattern": "^$|^[a-zA-Z0-9._]{2,24}$"
+        }
+      },
+      "required": ["phone", "instagram", "telegram", "facebook", "tiktok"]
+    },
+    "Restaurant": {
+      "title": "Restaurant",
+      "description": "A small restaurant or home kitchen storefront keyed by its unique slug.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the restaurant owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the restaurant or kitchen.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "description": "Short storefront description.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "city": {
+          "type": "string",
+          "description": "City or neighborhood.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "currency": {
+          "type": "string",
+          "description": "Menu pricing currency code.",
+          "enum": ["IQD", "USD", "AED", "SAR", "EGP", "other"]
+        },
+        "logo": {
+          "type": "string",
+          "description": "Optional client-resized JPEG base64 data URL (<= ~100KB) or empty string.",
+          "maxLength": 145000
+        },
+        "contact": {
+          "$ref": "#/entities/ContactInfo",
+          "description": "Restaurant contact channels."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the public storefront is live."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the restaurant was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "description",
+        "city",
+        "currency",
+        "logo",
+        "contact",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OwnerLock": {
+      "title": "OwnerLock",
+      "description": "Enforces one restaurant per owner UID and maps owner UID to their restaurant slug.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "The restaurant slug owned by this user.",
+          "minLength": 3,
+          "maxLength": 30,
+          "pattern": "^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the ownership lock was created."
+        }
+      },
+      "required": ["slug", "createdAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A menu dish or product belonging to a restaurant.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Item name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "description": "Category heading for grouping items.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in the restaurant's currency."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional short description of ingredients or portion.",
+          "minLength": 0,
+          "maxLength": 250
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether customers can currently order this item."
+        },
+        "image": {
+          "type": "string",
+          "description": "Optional client-resized JPEG base64 data URL (<= ~100KB) or empty string.",
+          "maxLength": 145000
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display ordering index."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the item was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest item update."
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "price",
+        "description",
+        "available",
+        "image",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/owners/{uid}": {
+      "schema": { "$ref": "#/entities/OwnerLock" },
+      "description": "Maps each authenticated owner UID to their single restaurant slug."
+    },
+    "/restaurants/{slug}": {
+      "schema": { "$ref": "#/entities/Restaurant" },
+      "description": "Restaurant storefront document keyed by URL slug."
+    },
+    "/restaurants/{slug}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Menu items subcollection for a restaurant."
+    }
+  }
+}

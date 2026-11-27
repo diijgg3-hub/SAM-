@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 30 && slug.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$');
+    }
+
+    function isValidImageDataUrl(val) {
+      return val is string && (
+        val == '' ||
+        (val.size() <= 145000 && val.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+      );
+    }
+
+    function isValidContact(c) {
+      return c is map
+        && c.keys().hasAll(['phone', 'instagram', 'telegram', 'facebook', 'tiktok'])
+        && c.keys().hasOnly(['phone', 'instagram', 'telegram', 'facebook', 'tiktok'])
+        && c.phone is string && c.phone.size() <= 16
+        && (c.phone == '' || c.phone.matches('^\\+[1-9][0-9]{6,14}$'))
+        && c.instagram is string && c.instagram.size() <= 30
+        && (c.instagram == '' || c.instagram.matches('^[a-zA-Z0-9._]{1,30}$'))
+        && c.telegram is string && c.telegram.size() <= 32
+        && (c.telegram == '' || c.telegram.matches('^[a-zA-Z0-9_]{3,32}$'))
+        && c.facebook is string && c.facebook.size() <= 120
+        && (c.facebook == '' || c.facebook.matches('^[a-zA-Z0-9.]{3,50}$') || c.facebook.matches('^https://([a-z0-9-]+\\.)?facebook\\.com/[a-zA-Z0-9._/?=&%-]+$'))
+        && c.tiktok is string && c.tiktok.size() <= 24
+        && (c.tiktok == '' || c.tiktok.matches('^[a-zA-Z0-9._]{2,24}$'))
+        && (
+          c.phone.size() > 0 ||
+          c.instagram.size() > 0 ||
+          c.telegram.size() > 0 ||
+          c.facebook.size() > 0 ||
+          c.tiktok.size() > 0
+        );
+    }
+
+    function isValidRestaurant(data) {
+      return data is map
+        && data.keys().hasAll(['ownerUid', 'name', 'description', 'city', 'currency', 'logo', 'contact', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'description', 'city', 'currency', 'logo', 'contact', 'published', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && isValidId(data.ownerUid) && data.ownerUid == request.auth.uid
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 300
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.currency is string && data.currency in ['IQD', 'USD', 'AED', 'SAR', 'EGP', 'other']
+        && isValidImageDataUrl(data.logo)
+        && isValidContact(data.contact)
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOwnerLock(data) {
+      return data is map
+        && data.keys().hasAll(['slug', 'createdAt'])
+        && data.keys().hasOnly(['slug', 'createdAt'])
+        && isValidSlug(data.slug)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMenuItem(data) {
+      return data is map
+        && data.keys().hasAll(['name', 'category', 'price', 'description', 'available', 'image', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'price', 'description', 'available', 'image', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 100000000
+        && data.description is string && data.description.size() <= 250
+        && data.available is bool
+        && isValidImageDataUrl(data.image)
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Owner Lock: 1 restaurant per user UID
+    match /owners/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidOwnerLock(incoming())
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/owners/$(uid))
+        && existsAfter(/databases/$(database)/documents/restaurants/$(incoming().slug))
+        && getAfter(/databases/$(database)/documents/restaurants/$(incoming().slug)).data.ownerUid == uid;
+      allow update: if false;
+      allow delete: if isEmailVerified()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && !existsAfter(/databases/$(database)/documents/restaurants/$(existing().slug));
+    }
+
+    // Restaurants keyed by slug
+    match /restaurants/{slug} {
+      // Allow get if doc doesn't exist (for live slug availability check), or is published, or caller is owner
+      allow get: if isValidSlug(slug) && (
+        resource == null ||
+        existing().published == true ||
+        (isSignedIn() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if existing().published == true || (isSignedIn() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isEmailVerified()
+        && isValidSlug(slug)
+        && isValidRestaurant(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && !exists(/databases/$(database)/documents/owners/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/owners/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/owners/$(request.auth.uid)).data.slug == slug;
+
+      allow update: if isEmailVerified()
+        && isValidSlug(slug)
+        && existing().ownerUid == request.auth.uid
+        && isValidRestaurant(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update restaurant profile & contact
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'city', 'currency', 'logo', 'contact', 'published', 'updatedAt']) ||
+          // Action: Toggle publish state
+          incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt'])
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidSlug(slug)
+        && existing().ownerUid == request.auth.uid
+        && !existsAfter(/databases/$(database)/documents/owners/$(request.auth.uid));
+
+      // Menu Items Subcollection (Master Gate checks parent restaurant)
+      match /items/{itemId} {
+        allow get: if isValidSlug(slug) && isValidId(itemId) && (
+          get(/databases/$(database)/documents/restaurants/$(slug)).data.published == true ||
+          (isSignedIn() && get(/databases/$(database)/documents/restaurants/$(slug)).data.ownerUid == request.auth.uid)
+        );
+        allow list: if isValidSlug(slug) && (
+          get(/databases/$(database)/documents/restaurants/$(slug)).data.published == true ||
+          (isSignedIn() && get(/databases/$(database)/documents/restaurants/$(slug)).data.ownerUid == request.auth.uid)
+        );
+
+        allow create: if isEmailVerified()
+          && isValidSlug(slug)
+          && isValidId(itemId)
+          && isValidMenuItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/restaurants/$(slug)).data.ownerUid == request.auth.uid;
+
+        allow update: if isEmailVerified()
+          && isValidSlug(slug)
+          && isValidId(itemId)
+          && isValidMenuItem(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/restaurants/$(slug)).data.ownerUid == request.auth.uid
+          && (
+            // Action: Edit full item details
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'price', 'description', 'available', 'image', 'sortOrder', 'updatedAt']) ||
+            // Action: Quick toggle availability
+            incoming().diff(existing()).affectedKeys().hasOnly(['available', 'updatedAt'])
+          );
+
+        allow delete: if isEmailVerified()
+          && isValidSlug(slug)
+          && isValidId(itemId)
+          && get(/databases/$(database)/documents/restaurants/$(slug)).data.ownerUid == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>قائمتي | Qaimati — صفحة طلب مجانية لمطعمك ومطبخك المنزلي</title>
+    <meta
+      name="description"
+      content="أنشئ قائمة طعام رقمية ورابط طلب مباشر لمطعمك أو مطبخك المنزلي مجاناً بدون عمولات. شارك رابطك ورمز QR واستقبل الطلبات عبر واتساب أو حسابات التواصل الاجتماعي."
+    />
+    <meta property="og:title" content="قائمتي | Qaimati — منشئ صفحات الطلب المجاني للمطاعم والمطابخ المنزلية" />
+    <meta
+      property="og:description"
+      content="أطلق منيو إلكتروني احترافي في دقائق مجاناً: رابط خاص، رمز QR للطباعة، وسلة طلبات ترسل مباشرة إلى واتساب أو تيليجرام وإنستغرام."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#15803d" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2315803d'/%3E%3Cpath d='M20 20h24M20 32h24M20 44h16' stroke='%23ffffff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('qaimati_theme');
+          if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+          }
+          var lang = localStorage.getItem('qaimati_lang');
+          if (lang === 'en') {
+            document.documentElement.lang = 'en';
+            document.documentElement.dir = 'ltr';
+          } else {
+            document.documentElement.lang = 'ar';
+            document.documentElement.dir = 'rtl';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style type="text/tailwindcss">
+      @custom-variant dark (&:where(.dark, .dark *));
+
+      @layer base {
+        :root {
+          --font-sans: 'Cairo', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+          --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+        }
+
+        html[lang="en"] {
+          --font-sans: 'Plus Jakarta Sans', 'Cairo', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+          font-family: var(--font-sans);
+        }
+
+        .font-mono-tabular {
+          font-family: var(--font-mono);
+          font-variant-numeric: tabular-nums;
+        }
+
+        .tabular-nums {
+          font-variant-numeric: tabular-nums;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+
+      .no-scrollbar::-webkit-scrollbar {
+        display: none;
+      }
+      .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+    </style>
+  </head>
+  <body class="bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100 antialiased selection:bg-emerald-700 selection:text-white">
+    <div id="root"></div>
+
+    <script>
+      if (window.location.protocol === 'file:') {
+        document.getElementById('root').innerHTML =
+          '<div style="max-width:520px;margin:64px auto;padding:24px;border:1px solid #d6d3d1;border-radius:16px;font-family:sans-serif;line-height:1.7;background:#fff;color:#1c1917">' +
+          '<h1 style="font-size:20px;margin:0 0 8px">قائمتي | Qaimati</h1>' +
+          '<p style="margin:0 0 12px">لتشغيل وحدات JavaScript وتسجيل الدخول عبر جوجل، افتح المجلد عبر استضافة مجانية مثل <strong>Netlify</strong> أو خادم محلي بسيط (مثل <code>python3 -m http.server</code>).</p>' +
+          '<p style="margin:0;color:#57534e;font-size:14px">Browser ES modules and Google Sign-In require an HTTP/HTTPS origin (such as Netlify or a local static file server) instead of <code>file://</code>.</p>' +
+          '</div>';
+      }
+    </script>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
